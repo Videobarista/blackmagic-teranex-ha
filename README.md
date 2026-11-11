@@ -6,6 +6,8 @@
 [![CodeQL](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/codeql.yml)
 [![Tests](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/tests.yml)
 [![Quality scale: Bronze](https://img.shields.io/badge/quality%20scale-Bronze%20aligned-cd7f32.svg)](#quality-scale)
+[![Local only](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/local-only.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/local-only.yml)
+[![IoT class](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FVideobarista%2Fblackmagic-teranex-ha%2Fmain%2Fcustom_components%2Fblackmagic_teranex%2Fmanifest.json&query=%24.iot_class&label=IoT%20class&color=41BDF5)](#local-only)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/Videobarista/blackmagic-teranex-ha)](https://github.com/Videobarista/blackmagic-teranex-ha/releases)
 
@@ -256,7 +258,8 @@ switched-off Teranex into a "Failed to set up" error. The connection is tested
 in the config flow and in reconfigure instead.
 
 The test suite covers the config flow, reconfigure, the options flow, setup
-with the unit on and off, the save_preset action, and the protocol parser.
+with the unit on and off, the save_preset action, the protocol parser, and that all traffic stays on
+the configured unit.
 
 ## Security
 
@@ -268,6 +271,31 @@ The integration adds its own safeguards: every value is checked before it is
 sent, everything the unit sends is length- and count-limited, and malformed
 replies lead to a clean reconnect. Details and a recommended firewall setup
 are in [SECURITY.md](SECURITY.md).
+
+## Local only
+
+The integration only talks to your Teranex, never to the internet or any
+other service. Two automated checks back the **Local only** badge:
+
+- `scripts/check_local_only.py` (the badge's workflow, standard library only)
+  reads the manifest and the code: `local_push` IoT class, no dependencies,
+  discovery or extra Python packages, no listeners, UDP or HTTP of any kind,
+  no other processes or code loaded at run time, and no hard-coded addresses.
+  The only connection in the code is one TCP stream in `protocol.py`, and it
+  may only go to the host and port from your configuration.
+- The tests run the real protocol client against a fake Teranex and record
+  every TCP connection during the config flow, setup, keepalive, commands, a
+  reconnect and a reconfigure, and check that all of them go to the host and
+  port you entered. Real network access is blocked in the tests, so anything
+  else would fail.
+
+The **IoT class** badge shows the class declared in the manifest
+(`local_push`: the unit pushes every change over the local network).
+
+If you enter a host name instead of an IP address, your system looks it up
+through its normal DNS settings. This covers the integration itself; what
+Home Assistant does (for example its optional analytics) is up to your Home
+Assistant settings.
 
 ## License
 
