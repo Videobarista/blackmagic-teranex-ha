@@ -61,6 +61,24 @@ services → Add integration → *Blackmagic Teranex*.
 
 Enter the IP address of the unit. Port 9800 is the default.
 
+## Discovery
+
+A Teranex announces itself on the network. Once the integration is
+installed, Home Assistant finds a unit that is switched on by itself: it
+shows up under Settings → Devices & services → **Discovered**, and adding it
+is one question, *Teranex 2D at 192.0.2.30?* (with your unit's name and
+address). Adding a unit by hand keeps working as before.
+
+A discovered unit is recognised by the hardware ID it announces, not by its
+address. When it comes back on a new IP address, for example after a router
+restart, Home Assistant updates the address by itself. A unit you added by
+hand earlier is picked up the same way the first time it is discovered on
+its current address.
+
+Discovery uses mDNS, which does not cross network segments: Home Assistant
+and the Teranex need to be on the same network or VLAN, or have an mDNS
+reflector between them. If the unit does not show up, add it by hand.
+
 ## Changing the IP address
 
 Settings → Devices & services → *Blackmagic Teranex* → three-dot menu on
@@ -68,8 +86,10 @@ the entry → **Reconfigure**. Enter the new address; it is only saved once the
 unit answers on it, so a typo never breaks a working setup. Entities, history,
 dashboards and automations all stay as they are.
 
-The Teranex ships with DHCP enabled. Giving it a DHCP reservation, or a static
-address in Teranex Setup, saves you from doing this after every router restart.
+The Teranex ships with DHCP enabled. If Home Assistant can discover the unit
+(see [Discovery](#discovery)), it follows a new address by itself. If not,
+a DHCP reservation, or a static address in Teranex Setup, saves you from
+doing this after every router restart.
 
 ## Entities
 
@@ -257,9 +277,9 @@ setup to fail when the device cannot be reached, which would turn every
 switched-off Teranex into a "Failed to set up" error. The connection is tested
 in the config flow and in reconfigure instead.
 
-The test suite covers the config flow, reconfigure, the options flow, setup
-with the unit on and off, the save_preset action, the protocol parser, and that all traffic stays on
-the configured unit.
+The test suite covers the config flow, discovery, reconfigure, the options
+flow, setup with the unit on and off, the save_preset action, the protocol
+parser, and that all traffic stays on the configured unit.
 
 ## Security
 
@@ -278,16 +298,22 @@ The integration only talks to your Teranex, never to the internet or any
 other service. Two automated checks back the **Local only** badge:
 
 - `scripts/check_local_only.py` (the badge's workflow, standard library only)
-  reads the manifest and the code: `local_push` IoT class, no dependencies,
-  discovery or extra Python packages, no listeners, UDP or HTTP of any kind,
-  no other processes or code loaded at run time, and no hard-coded addresses.
-  The only connection in the code is one TCP stream in `protocol.py`, and it
-  may only go to the host and port from your configuration.
+  reads the manifest and the code: `local_push` IoT class, no dependencies or
+  extra Python packages, no discovery except the one Teranex announcement,
+  no listeners, UDP or HTTP of any kind, no other processes or code loaded
+  at run time, and no hard-coded addresses. The only connection in the code
+  is one TCP stream in `protocol.py`, and it may only go to the host and port
+  from your configuration.
 - The tests run the real protocol client against a fake Teranex and record
-  every TCP connection during the config flow, setup, keepalive, commands, a
-  reconnect and a reconfigure, and check that all of them go to the host and
-  port you entered. Real network access is blocked in the tests, so anything
-  else would fail.
+  every TCP connection during the config flow, discovery, setup, keepalive,
+  commands, a reconnect and a reconfigure, and check that all of them go to
+  the host and port you entered or the unit announced. Real network access
+  is blocked in the tests, so anything else would fail.
+
+[Discovery](#discovery) is done by Home Assistant itself, which listens for
+mDNS announcements on your local network. The integration only accepts the
+announcement of a Teranex (`_blackmagic._tcp` with class Teranex) and
+contacts the unit only after you confirm.
 
 The **IoT class** badge shows the class declared in the manifest
 (`local_push`: the unit pushes every change over the local network).

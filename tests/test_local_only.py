@@ -2,9 +2,10 @@
 
 The runtime half of the "Local only" badge: the real protocol client runs
 against a fake Teranex, and every TCP connection the integration opens is
-recorded: during the config flow, setup, the keepalive and push updates that
-replace polling on this push protocol, commands, a reconnect and a
-reconfigure. All of them must go to the host and port entered by the user.
+recorded: during the config flow, discovery, setup, the keepalive and push
+updates that replace polling on this push protocol, commands, a reconnect
+and a reconfigure. All of them must go to the host and port entered by the
+user, or announced by the unit itself.
 The tests use a port other than the default, so a hard-coded 9800 would be
 caught too. Real network access is blocked in the tests anyway, so anything
 else would fail. The static half is scripts/check_local_only.py, which is
@@ -16,21 +17,23 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 import importlib.util
+from ipaddress import ip_address
 import json
 from pathlib import Path
 import shutil
 from typing import Any
 from unittest.mock import patch
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.blackmagic_teranex import protocol
 from custom_components.blackmagic_teranex.const import DOMAIN, SERVICE_SAVE_PRESET
-from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
+from homeassistant.config_entries import SOURCE_USER, SOURCE_ZEROCONF, ConfigEntryState
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .conftest import DEVICE_STATE, HOST, PORT
 
@@ -230,6 +233,39 @@ async def test_reconfigure_moves_all_traffic(
     assert set(after) == {(NEW_HOST, NEW_PORT)}
 
 
+async def test_discovered_unit_is_reached_at_its_announced_address(hass: HomeAssistant) -> None:
+    """Adding a discovered unit only connects to the address it announced."""
+    network = _Network()
+    announced = ip_address("192.0.2.30")
+    info = ZeroconfServiceInfo(
+        ip_address=announced,
+        ip_addresses=[announced],
+        port=CUSTOM_PORT,
+        hostname="teranex-2d.local.",
+        type="_blackmagic._tcp.local.",
+        name="Teranex 2D._blackmagic._tcp.local.",
+        properties={"class": "Teranex", "name": "Teranex 2D", "unique id": "7c2e0d000001"},
+    )
+
+    with patch.object(asyncio, "open_connection", network.open_connection):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_ZEROCONF}, data=info
+        )
+        # Nothing is contacted until the user says yes.
+        assert network.opened == []
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+        entry = result["result"]
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.LOADED
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert len(network.opened) >= 2, "expected the confirmation check and setup"
+    assert set(network.opened) == {(str(announced), CUSTOM_PORT)}
+
+
 def test_static_check_passes() -> None:
     """The integration passes scripts/check_local_only.py."""
     checker = _load_checker()
@@ -247,7 +283,9 @@ def test_static_check_catches_leaks(tmp_path: Path) -> None:
         iot_class="cloud_polling",
         requirements=["phonehome==1.0"],
         dependencies=["cloud"],
-        zeroconf=["_teranex._tcp.local."],
+        # A looser matcher than the allowed one: any Blackmagic device.
+        zeroconf=[{"type": "_blackmagic._tcp.local."}],
+        dhcp=[{"macaddress": "7C2E0D*"}],
     )
     (leaky / "manifest.json").write_text(json.dumps(manifest))
     (leaky / "helper.js").write_text("fetch('https://example.com')\n")
@@ -284,7 +322,8 @@ def test_static_check_catches_leaks(tmp_path: Path) -> None:
         "iot_class",
         "phonehome",
         "depends on 'cloud'",
-        "'zeroconf' discovery",
+        "'zeroconf' discovery that is not allowed",
+        "'dhcp' discovery that is not allowed",
         "'.js' is not allowed",
         "connects to (self.reported_address, self.port)",
         "imports aiohttp",

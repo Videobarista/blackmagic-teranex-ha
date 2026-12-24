@@ -24,6 +24,10 @@
           "host": "IP-adres of hostnaam van de Teranex. Geef de unit bij voorkeur een vast adres of DHCP-reservering.",
           "port": "TCP-poort van het Teranex Ethernet-protocol. Laat op 9800 staan, tenzij je dat bewust hebt veranderd."
         }
+      },
+      "zeroconf_confirm": {
+        "title": "Teranex gevonden",
+        "description": "**{name}** op {host} toevoegen?"
       }
     },
     "error": {
@@ -32,8 +36,11 @@
     },
     "abort": {
       "already_configured": "Een andere geconfigureerde Teranex gebruikt dit adres al.",
-      "reconfigure_successful": "Het adres is bijgewerkt."
-    }
+      "reconfigure_successful": "Het adres is bijgewerkt.",
+      "invalid_discovery_info": "De Teranex kondigde zich aan zonder geldige hardware-ID.",
+      "not_ipv4_address": "De Teranex kondigde alleen een IPv6-adres aan. Voeg hem met de hand toe met zijn IPv4-adres."
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "step": {

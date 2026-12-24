@@ -5,7 +5,8 @@ It reads the integration's manifest and source code and fails when it finds
 anything that could send data elsewhere:
 
 1. Manifest: exactly the expected local IoT class, no dependencies, no
-   discovery, and no Python requirements other than the ones allowed below.
+   discovery other than the exact matcher allowed below, and no Python
+   requirements other than the ones allowed below.
 2. Files: only Python, JSON, YAML and the brand images, so no code in a
    form this check cannot read.
 3. No listeners: nothing opens a server, webhook, HTTP view or UDP socket.
@@ -58,6 +59,16 @@ EXPECTED_IOT_CLASS = "local_push"
 ALLOWED_REQUIREMENTS: set[str] = set()
 # Home Assistant integrations this one may depend on (none needed).
 ALLOWED_DEPENDENCIES: set[str] = set()
+# Discovery that is allowed, exactly as written here. Zeroconf lets Home
+# Assistant notice the mDNS announcement a Teranex makes on the local
+# network (_blackmagic._tcp with class Teranex). Home Assistant listens for
+# it, not the integration, and the integration only takes the announced
+# address and port, which then go through the same single connection call
+# as an address entered by hand. Any other discovery, or a looser matcher
+# (another service type, or no class), fails the check.
+ALLOWED_DISCOVERY: dict[str, list[dict[str, object]]] = {
+    "zeroconf": [{"type": "_blackmagic._tcp.local.", "properties": {"class": "teranex"}}],
+}
 # Literal addresses that are allowed in the code (none needed here).
 ALLOWED_ADDRESSES: set[str] = set()
 # File types that may exist in the integration folder: Python code, the
@@ -81,7 +92,7 @@ EXTRA_FORBIDDEN_MODULES = {
 # ---------------------------------------------------------------------------
 FORBIDDEN_DEPENDENCIES = {"cloud", "webhook"}
 # Discovery makes Home Assistant watch the network (or, for MQTT, a broker)
-# on the integration's behalf. A Teranex is only ever added by its address.
+# on the integration's behalf. Only what ALLOWED_DISCOVERY lists may be used.
 FORBIDDEN_MANIFEST_KEYS = {"bluetooth", "dhcp", "homekit", "mqtt", "ssdp", "zeroconf"}
 # Modules that talk to the network on their own, serve, start other
 # processes or load code at run time.
@@ -195,7 +206,8 @@ def check_manifest(integration: Path) -> list[str]:
         if dependency in FORBIDDEN_DEPENDENCIES or dependency not in ALLOWED_DEPENDENCIES:
             problems.append(f"manifest.json: depends on {dependency!r}")
     for key in sorted(FORBIDDEN_MANIFEST_KEYS & set(manifest)):
-        problems.append(f"manifest.json: declares {key!r} discovery")
+        if manifest[key] != ALLOWED_DISCOVERY.get(key):
+            problems.append(f"manifest.json: declares {key!r} discovery that is not allowed")
     for requirement in manifest.get("requirements", []):
         name = re.split(r"[<>=!~\[; @]", requirement, maxsplit=1)[0].lower()
         if name not in {r.lower() for r in ALLOWED_REQUIREMENTS}:
@@ -316,7 +328,8 @@ def main(argv: list[str]) -> int:
         for problem in problems:
             print(f"  FAIL {problem}")
         return 1
-    print(f"  OK   manifest: {EXPECTED_IOT_CLASS}, no dependencies, discovery or requirements")
+    print(f"  OK   manifest: {EXPECTED_IOT_CLASS}, no dependencies or requirements")
+    print(f"  OK   discovery: only {', '.join(sorted(ALLOWED_DISCOVERY))} for the Teranex itself")
     print("  OK   only Python, JSON, YAML and brand images in the integration folder")
     print("  OK   no listeners, webhooks, HTTP views or UDP sockets")
     print("  OK   no HTTP clients: plain TCP to the Teranex only")

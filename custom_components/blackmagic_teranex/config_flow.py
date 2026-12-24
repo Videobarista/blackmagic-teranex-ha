@@ -16,6 +16,7 @@ from homeassistant.config_entries import (
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 
 from .const import (
     CONF_MODEL,
@@ -39,6 +40,12 @@ STEP_USER_SCHEMA = vol.Schema(
 # Anything else (spaces, a URL, a path) is refused before a connection is tried.
 _HOST = re.compile(r"[A-Za-z0-9.:-]{1,253}")
 
+# The hardware ID a Teranex announces over mDNS: its MAC address, 12 hex digits.
+_HARDWARE_ID = re.compile(r"[0-9a-f]{12}")
+
+# Longest unit name taken from an announcement; it is only shown in the UI.
+_MAX_NAME_LENGTH = 64
+
 # Output format names as the Teranex reports them, such as 1080p25 or 1080PsF24.
 _VIDEO_MODE = re.compile(r"[0-9A-Za-z.]{2,16}")
 
@@ -50,14 +57,32 @@ def _clean_host(raw: str) -> str | None:
 
 
 def _unique_id(host: str, port: int) -> str:
-    """Build the unique ID for a host and port.
+    """Build the unique ID for a unit added by hand.
 
-    The Teranex reports no serial number or MAC address over its protocol, so
-    the address is the only stable identifier available. Entities are keyed
-    on the config entry ID instead, which is why changing the address through
-    reconfigure keeps every entity, its history and its automations intact.
+    The Teranex reports no serial number or MAC address over its control
+    protocol, so for a unit added by hand the address is the only identifier
+    available. Once the unit is discovered, its announced hardware ID takes
+    over (see _hardware_id). Entities are keyed on the config entry ID either
+    way, so changing the unique ID or the address keeps every entity, its
+    history and its automations intact.
     """
     return f"{host}:{port}"
+
+
+def _hardware_id(properties: dict[str, Any]) -> str | None:
+    """Return the hardware ID from an mDNS announcement, or None when invalid.
+
+    A Teranex announces its MAC address as the "unique id" TXT property. It
+    stays the same when the unit gets a new IP address, which lets Home
+    Assistant follow the unit to that address.
+    """
+    raw = str(properties.get("unique id", "")).strip().lower().replace(":", "")
+    return raw if _HARDWARE_ID.fullmatch(raw) else None
+
+
+def _is_hardware_id(unique_id: str | None) -> bool:
+    """Return True when a unique ID is a hardware ID rather than an address."""
+    return unique_id is not None and _HARDWARE_ID.fullmatch(unique_id) is not None
 
 
 async def _async_probe(host: str, port: int) -> dict[str, str]:
@@ -85,6 +110,12 @@ class TeranexConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
+    def __init__(self) -> None:
+        """Start without a discovered unit."""
+        self._discovered_host = ""
+        self._discovered_port = DEFAULT_PORT
+        self._discovered_name = DEFAULT_NAME
+
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> TeranexOptionsFlow:
@@ -106,6 +137,8 @@ class TeranexConfigFlow(ConfigFlow, domain=DOMAIN):
             else:
                 await self.async_set_unique_id(_unique_id(host, port))
                 self._abort_if_unique_id_configured()
+                # A discovered unit is stored under its hardware ID instead.
+                self._async_abort_entries_match({CONF_HOST: host, CONF_PORT: port})
                 try:
                     identity = await _async_probe(host, port)
                 except TeranexConnectionError:
@@ -122,6 +155,70 @@ class TeranexConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=self.add_suggested_values_to_schema(
                 STEP_USER_SCHEMA, user_input or {}
             ),
+            errors=errors,
+        )
+
+    async def async_step_zeroconf(
+        self, discovery_info: ZeroconfServiceInfo
+    ) -> ConfigFlowResult:
+        """Handle a Teranex that announced itself on the network.
+
+        Home Assistant only starts this step for a _blackmagic._tcp
+        announcement with class Teranex (see manifest.json). The unit is
+        identified by its hardware ID, so a known unit that moved to a new
+        IP address is updated in place instead of being offered again.
+        """
+        if discovery_info.ip_address.version != 4:
+            return self.async_abort(reason="not_ipv4_address")
+        hardware_id = _hardware_id(discovery_info.properties)
+        port = discovery_info.port or DEFAULT_PORT
+        if hardware_id is None or not 0 < port < 65536:
+            return self.async_abort(reason="invalid_discovery_info")
+        host = str(discovery_info.ip_address)
+
+        # Units added by hand before discovery existed are stored under their
+        # address. Move such an entry to the hardware ID, so it follows the
+        # unit from now on, and do not offer the unit a second time.
+        for entry in self._async_current_entries(include_ignore=False):
+            if not _is_hardware_id(entry.unique_id) and entry.data.get(CONF_HOST) == host:
+                self.hass.config_entries.async_update_entry(entry, unique_id=hardware_id)
+                return self.async_abort(reason="already_configured")
+
+        await self.async_set_unique_id(hardware_id)
+        self._abort_if_unique_id_configured(updates={CONF_HOST: host, CONF_PORT: port})
+
+        name = str(discovery_info.properties.get("name", "")).strip()
+        self._discovered_name = name[:_MAX_NAME_LENGTH] or DEFAULT_NAME
+        self._discovered_host = host
+        self._discovered_port = port
+        self.context["title_placeholders"] = {"name": self._discovered_name}
+        return await self.async_step_zeroconf_confirm()
+
+    async def async_step_zeroconf_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask whether to add the discovered unit; nothing else to choose."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            host, port = self._discovered_host, self._discovered_port
+            try:
+                identity = await _async_probe(host, port)
+            except TeranexConnectionError:
+                errors["base"] = "cannot_connect"
+            else:
+                title = identity.get(CONF_NAME) or self._discovered_name
+                return self.async_create_entry(
+                    title=title,
+                    data={CONF_HOST: host, CONF_PORT: port, **identity},
+                )
+
+        self._set_confirm_only()
+        return self.async_show_form(
+            step_id="zeroconf_confirm",
+            description_placeholders={
+                "name": self._discovered_name,
+                "host": self._discovered_host,
+            },
             errors=errors,
         )
 
@@ -143,7 +240,7 @@ class TeranexConfigFlow(ConfigFlow, domain=DOMAIN):
 
             if host is None:
                 errors[CONF_HOST] = "invalid_host"
-            elif self._is_in_use_by_other_entry(entry, _unique_id(host, port)):
+            elif self._is_in_use_by_other_entry(entry, host, port):
                 return self.async_abort(reason="already_configured")
             else:
                 try:
@@ -151,9 +248,15 @@ class TeranexConfigFlow(ConfigFlow, domain=DOMAIN):
                 except TeranexConnectionError:
                     errors["base"] = "cannot_connect"
                 else:
+                    # A hardware ID stays: it belongs to the unit, not the address.
+                    unique_id = (
+                        entry.unique_id
+                        if _is_hardware_id(entry.unique_id)
+                        else _unique_id(host, port)
+                    )
                     return self.async_update_reload_and_abort(
                         entry,
-                        unique_id=_unique_id(host, port),
+                        unique_id=unique_id,
                         data_updates={CONF_HOST: host, CONF_PORT: port, **identity},
                     )
 
@@ -165,10 +268,17 @@ class TeranexConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    def _is_in_use_by_other_entry(self, entry: ConfigEntry, unique_id: str) -> bool:
+    def _is_in_use_by_other_entry(self, entry: ConfigEntry, host: str, port: int) -> bool:
         """Return True when another entry already owns this address."""
         return any(
-            other.unique_id == unique_id and other.entry_id != entry.entry_id
+            other.entry_id != entry.entry_id
+            and (
+                other.unique_id == _unique_id(host, port)
+                or (
+                    other.data.get(CONF_HOST) == host
+                    and other.data.get(CONF_PORT, DEFAULT_PORT) == port
+                )
+            )
             for other in self._async_current_entries(include_ignore=False)
         )
 

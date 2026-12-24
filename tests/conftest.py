@@ -7,7 +7,7 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.blackmagic_teranex.const import (
     CONF_MODEL,
@@ -44,11 +44,6 @@ DEVICE_STATE: dict[str, dict[str, str]] = {
     },
     "PRESET": {f"PresetName{index}": f"Preset {index + 1}" for index in range(6)},
 }
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
-    """Let Home Assistant load the integration from custom_components."""
 
 
 class FakeClient:

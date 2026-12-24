@@ -24,6 +24,10 @@
           "host": "IP address or hostname of the Teranex. A static address or DHCP reservation is recommended.",
           "port": "TCP port of the Teranex Ethernet Protocol. Leave at 9800 unless you changed it on purpose."
         }
+      },
+      "zeroconf_confirm": {
+        "title": "Teranex found",
+        "description": "Add **{name}** at {host}?"
       }
     },
     "error": {
@@ -32,8 +36,11 @@
     },
     "abort": {
       "already_configured": "Another configured Teranex already uses this address.",
-      "reconfigure_successful": "The address has been updated."
-    }
+      "reconfigure_successful": "The address has been updated.",
+      "invalid_discovery_info": "The Teranex announced itself without a valid hardware ID.",
+      "not_ipv4_address": "The Teranex announced an IPv6 address only. Add it by hand with its IPv4 address."
+    },
+    "flow_title": "{name}"
   },
   "options": {
     "step": {
