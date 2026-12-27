@@ -5,7 +5,7 @@
 [![HACS](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/hacs.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/hacs.yml)
 [![CodeQL](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/codeql.yml)
 [![Tests](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/tests.yml)
-[![Aligned with the Home Assistant quality scale: Gold](https://img.shields.io/badge/aligned%20with%20the%20Home%20Assistant%20quality%20scale-Gold-ffd700.svg)](#quality-scale)
+[![Quality scale: Gold (aligned)](https://img.shields.io/badge/quality%20scale-Gold%20(aligned)-ffd700.svg)](#quality-scale)
 [![Local only](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/local-only.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/local-only.yml)
 [![IoT class](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FVideobarista%2Fblackmagic-teranex-ha%2Fmain%2Fcustom_components%2Fblackmagic_teranex%2Fmanifest.json&query=%24.iot_class&label=IoT%20class&color=41BDF5)](#local-only)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -420,8 +420,7 @@ in HACS and restart Home Assistant. Nothing is changed on the Teranex itself.
 
 ## Quality scale
 
-**Aligned with the Home Assistant quality scale: Gold.** The integration
-follows the Bronze, Silver and Gold rules of the Home Assistant integration quality scale. Home Assistant
+**Quality scale: Gold (aligned).** The integration follows the Bronze, Silver and Gold rules of the Home Assistant integration quality scale. Home Assistant
 only grades core integrations, so this is a self-assessment, not an official
 tier, recorded rule by rule in
 [`quality_scale.yaml`](custom_components/blackmagic_teranex/quality_scale.yaml).
