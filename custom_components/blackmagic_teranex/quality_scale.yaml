@@ -1,7 +1,11 @@
-# Self-assessment against the Bronze tier of the Home Assistant integration
-# quality scale. Home Assistant only grades core integrations; this file
-# records which Bronze rules this custom integration follows.
+# Status against the Home Assistant integration quality scale.
+# https://developers.home-assistant.io/docs/core/integration-quality-scale/
+#
+# Home Assistant only grades core integrations. This file records how this
+# custom integration aligns with the Bronze, Silver and Gold tiers; no
+# official tier is claimed. Platinum is not a goal.
 rules:
+  # Bronze
   action-setup:
     status: done
     comment: save_preset is registered in async_setup as a platform entity service.
@@ -12,12 +16,22 @@ rules:
   common-modules: done
   config-flow-test-coverage: done
   config-flow: done
-  dependency-transparency: done
+  dependency-transparency:
+    status: done
+    comment: No requirements; the protocol client is part of the integration.
   docs-actions: done
+  docs-conditions:
+    status: exempt
+    comment: The integration provides no conditions.
   docs-high-level-description: done
   docs-installation-instructions: done
   docs-removal-instructions: done
-  entity-event-setup: done
+  docs-triggers:
+    status: exempt
+    comment: The integration provides no triggers.
+  entity-event-setup:
+    status: done
+    comment: Entities subscribe to the client's push updates in async_added_to_hass.
   entity-unique-id: done
   has-entity-name: done
   runtime-data: done
@@ -29,5 +43,99 @@ rules:
       never fails on an unreachable unit. Entities show as unavailable, a
       Connection sensor reports the state, and the client reconnects on its
       own as soon as the unit answers. The address is tested in the config
-      flow and in reconfigure.
+      flow, on discovery and in reconfigure.
   unique-config-entry: done
+
+  # Silver
+  action-exceptions:
+    status: done
+    comment: >-
+      Entity actions and save_preset raise ServiceValidationError for a value
+      that cannot be sent or an unknown preset, and HomeAssistantError when the
+      unit rejects a command or does not answer.
+  config-entry-unloading: done
+  docs-configuration-parameters:
+    status: done
+    comment: The output format option is described in the README (Configuration).
+  docs-installation-parameters:
+    status: done
+    comment: Host and port of the setup form are described in the README (Configuration).
+  entity-unavailable:
+    status: done
+    comment: >-
+      Every entity is unavailable while the connection is down, except the
+      Connection sensor, which stays available to report exactly that.
+  integration-owner: done
+  log-when-unavailable:
+    status: done
+    comment: >-
+      Going offline and coming back are each logged once at info level; the
+      retries in between only at debug level.
+  parallel-updates:
+    status: done
+    comment: >-
+      PARALLEL_UPDATES = 0 on every platform: nothing is polled, and the client
+      sends one command at a time itself.
+  reauthentication-flow:
+    status: exempt
+    comment: The Teranex Ethernet Protocol has no authentication.
+  test-coverage:
+    status: done
+    comment: Above 95 %; the Tests workflow fails below that.
+
+  # Gold
+  devices: done
+  diagnostics:
+    status: done
+    comment: >-
+      Entry, options and everything the unit reported, with the address,
+      hardware ID and network settings redacted.
+  discovery:
+    status: done
+    comment: >-
+      Zeroconf through Home Assistant's own discovery, matching
+      _blackmagic._tcp with class Teranex.
+  discovery-update-info:
+    status: done
+    comment: >-
+      A discovered unit is identified by the hardware ID it announces, so a new
+      IP address updates the existing entry. Entries added by hand are moved to
+      that ID the first time the unit is discovered at their address.
+  docs-data-update: done
+  docs-examples: done
+  docs-known-limitations: done
+  docs-supported-devices: done
+  docs-supported-functions: done
+  docs-troubleshooting: done
+  docs-use-cases: done
+  dynamic-devices:
+    status: exempt
+    comment: One entry is one Teranex; the unit has no sub-devices that come and go.
+  entity-category: done
+  entity-device-class:
+    status: done
+    comment: >-
+      Connectivity for the connection and input signal, duration for the audio
+      delay. The other values (picture settings, formats, line numbers, gain in
+      dB) have no matching device class.
+  entity-disabled-by-default: done
+  entity-translations:
+    status: done
+    comment: Every entity is named through a translation key (English and Dutch).
+  exception-translations:
+    status: done
+    comment: Every error raised to the user has a translation key.
+  icon-translations:
+    status: done
+    comment: Icons are set in icons.json; none are set in code.
+  reconfiguration-flow: done
+  repair-issues:
+    status: exempt
+    comment: >-
+      Nothing needs repairing by the user. A unit that does not answer is the
+      normal state of a switched-off rack and is shown by the Connection
+      sensor; a new address is followed through discovery or changed with
+      Reconfigure; a rejected value is reported where it is used.
+  stale-devices:
+    status: exempt
+    comment: One device per entry, removed together with the entry.

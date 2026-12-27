@@ -46,8 +46,10 @@ network has to provide that protection.
 - One persistent connection, commands one at a time with a wait for each
   reply, reconnects backing off from 5 seconds to once a minute, and a
   keepalive every 30 seconds. The unit is never flooded.
-- Only the host, port, friendly name, model and firmware version are stored.
-  No credentials exist to store.
+- Only the host, port, friendly name, model and firmware version are stored,
+  plus the hardware ID a discovered unit announces. No credentials exist to
+  store. A diagnostics download leaves out the address, the hardware ID and
+  the network settings of the unit.
 - Connections are outbound only. The integration opens no listening ports.
 - No runtime dependencies beyond Home Assistant itself.
 

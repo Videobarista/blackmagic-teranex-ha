@@ -22,6 +22,9 @@ from .protocol import (
     TeranexClient,
 )
 
+# Entities only show what the unit pushes; nothing is polled.
+PARALLEL_UPDATES = 0
+
 _LOGGER = logging.getLogger(__name__)
 
 

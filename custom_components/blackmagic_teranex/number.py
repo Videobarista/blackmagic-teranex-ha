@@ -7,6 +7,7 @@ import logging
 import math
 
 from homeassistant.components.number import (
+    NumberDeviceClass,
     NumberEntity,
     NumberEntityDescription,
     NumberMode,
@@ -27,6 +28,9 @@ from .protocol import (
     BLOCK_VIDEO_ADJUST,
     TeranexClient,
 )
+
+# No limit: the client sends one command at a time itself.
+PARALLEL_UPDATES = 0
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -251,6 +255,7 @@ NUMBERS: tuple[TeranexNumberDescription, ...] = (
         translation_key="audio_delay",
         block=BLOCK_AUDIO,
         field="AudioUserDelay0",
+        device_class=NumberDeviceClass.DURATION,
         native_min_value=-28,
         native_max_value=1000,
         native_unit_of_measurement=UnitOfTime.MILLISECONDS,

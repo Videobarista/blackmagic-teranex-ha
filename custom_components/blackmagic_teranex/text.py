@@ -14,6 +14,9 @@ from . import TeranexConfigEntry
 from .entity import TeranexEntity
 from .protocol import BLOCK_ANCILLARY, TeranexClient
 
+# No limit: the client sends one command at a time itself.
+PARALLEL_UPDATES = 0
+
 # HH:MM:SS:FF, where the device uses a semicolon before the frames in drop
 # frame formats.
 TIMECODE_PATTERN = r"^\d{2}:\d{2}:\d{2}[:;]\d{2}$"

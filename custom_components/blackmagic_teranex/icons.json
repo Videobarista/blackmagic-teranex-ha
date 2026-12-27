@@ -1,0 +1,141 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "genlock_locked": {
+        "default": "mdi:lock-open-variant-outline",
+        "state": {
+          "on": "mdi:lock"
+        }
+      },
+      "timecode_present": {
+        "default": "mdi:timer-off-outline",
+        "state": {
+          "on": "mdi:timer-outline"
+        }
+      },
+      "closed_captioning_present": {
+        "default": "mdi:closed-caption-outline",
+        "state": {
+          "on": "mdi:closed-caption"
+        }
+      },
+      "still_frame_present": {
+        "default": "mdi:motion-play-outline",
+        "state": {
+          "on": "mdi:pause-box"
+        }
+      },
+      "optical_module_present": {
+        "default": "mdi:fiber-manual-record"
+      }
+    },
+    "number": {
+      "proc_amp_gain": {
+        "default": "mdi:brightness-6"
+      },
+      "proc_amp_black": {
+        "default": "mdi:brightness-4"
+      },
+      "proc_amp_saturation": {
+        "default": "mdi:palette"
+      },
+      "proc_amp_hue": {
+        "default": "mdi:palette-swatch"
+      },
+      "proc_amp_sharp": {
+        "default": "mdi:image-filter-center-focus"
+      },
+      "noise_reduction_bias": {
+        "default": "mdi:blur"
+      },
+      "audio_input_level": {
+        "default": "mdi:volume-high"
+      },
+      "audio_delay": {
+        "default": "mdi:timer-sync-outline"
+      }
+    },
+    "select": {
+      "video_source": {
+        "default": "mdi:import"
+      },
+      "audio_source": {
+        "default": "mdi:volume-high"
+      },
+      "video_mode": {
+        "default": "mdi:television"
+      },
+      "aspect_ratio": {
+        "default": "mdi:aspect-ratio"
+      },
+      "analog_output": {
+        "default": "mdi:video-output"
+      },
+      "test_pattern": {
+        "default": "mdi:test-tube"
+      },
+      "no_signal_output": {
+        "default": "mdi:video-off"
+      },
+      "timecode_mode": {
+        "default": "mdi:timer-outline"
+      },
+      "timecode_start_source": {
+        "default": "mdi:timer-cog-outline"
+      },
+      "timecode_drop_frame": {
+        "default": "mdi:timer-sand"
+      },
+      "afd_insert_type": {
+        "default": "mdi:crop"
+      },
+      "preset": {
+        "default": "mdi:playlist-play"
+      },
+      "audio_output": {
+        "default": "mdi:call-split"
+      }
+    },
+    "sensor": {
+      "input_video_mode": {
+        "default": "mdi:video-input-hdmi"
+      },
+      "ip_address": {
+        "default": "mdi:ip-network"
+      }
+    },
+    "switch": {
+      "auto_detection": {
+        "default": "mdi:auto-mode"
+      },
+      "noise_reduction": {
+        "default": "mdi:blur-off",
+        "state": {
+          "on": "mdi:blur"
+        }
+      },
+      "closed_captioning": {
+        "default": "mdi:closed-caption-outline",
+        "state": {
+          "on": "mdi:closed-caption"
+        }
+      },
+      "aspect_zoom_crop": {
+        "default": "mdi:crop"
+      }
+    },
+    "text": {
+      "timecode_generate_value": {
+        "default": "mdi:timer-play-outline"
+      },
+      "timecode_jam_sync_value": {
+        "default": "mdi:timer-sync-outline"
+      }
+    }
+  },
+  "services": {
+    "save_preset": {
+      "service": "mdi:content-save"
+    }
+  }
+}

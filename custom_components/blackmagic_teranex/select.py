@@ -6,7 +6,7 @@ import logging
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -20,6 +20,7 @@ from .const import (
     AUDIO_SOURCES,
     CONF_VIDEO_MODES,
     DEFAULT_VIDEO_MODES,
+    DOMAIN,
     NO_SIGNAL_OUTPUTS,
     TEST_PATTERNS,
     TIMECODE_DROP_FRAME,
@@ -42,6 +43,9 @@ _LOGGER = logging.getLogger(__name__)
 
 PRESET_COUNT = 6  # The Teranex has six preset slots.
 
+# No limit: the client sends one command at a time itself.
+PARALLEL_UPDATES = 0
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -59,51 +63,41 @@ async def async_setup_entry(
             client,
             entry.entry_id,
             key="video_source",
-            name="Video input",
             block=BLOCK_VIDEO_INPUT,
             field="Video source",
             options=VIDEO_SOURCES,
-            icon="mdi:import",
         ),
         TeranexSelect(
             client,
             entry.entry_id,
             key="audio_source",
-            name="Audio source",
             block=BLOCK_VIDEO_INPUT,
             field="Audio source",
             options=AUDIO_SOURCES,
-            icon="mdi:volume-high",
         ),
         TeranexSelect(
             client,
             entry.entry_id,
             key="video_mode",
-            name="Output format",
             block=BLOCK_VIDEO_OUTPUT,
             field="Video mode",
             options=video_modes,
-            icon="mdi:television",
         ),
         TeranexSelect(
             client,
             entry.entry_id,
             key="aspect_ratio",
-            name="Output aspect ratio",
             block=BLOCK_VIDEO_OUTPUT,
             field="Aspect ratio",
             options=ASPECT_RATIOS,
-            icon="mdi:aspect-ratio",
         ),
         TeranexSelect(
             client,
             entry.entry_id,
             key="analog_output",
-            name="Output analogue",
             block=BLOCK_VIDEO_OUTPUT,
             field="Analog output",
             options=ANALOG_OUTPUTS,
-            icon="mdi:video-output",
             enabled_default=False,
             category=EntityCategory.CONFIG,
         ),
@@ -111,52 +105,42 @@ async def async_setup_entry(
             client,
             entry.entry_id,
             key="test_pattern",
-            name="Test pattern",
             block=BLOCK_TEST_PATTERN,
             field="Output",
             options=TEST_PATTERNS,
-            icon="mdi:test-tube",
         ),
         TeranexSelect(
             client,
             entry.entry_id,
             key="no_signal_output",
-            name="Test pattern on signal loss",
             block=BLOCK_TEST_PATTERN,
             field="No signal",
             options=NO_SIGNAL_OUTPUTS,
-            icon="mdi:video-off",
         ),
         TeranexSelect(
             client,
             entry.entry_id,
             key="timecode_mode",
-            name="Timecode mode",
             block=BLOCK_ANCILLARY,
             field="Timecode mode",
             options=TIMECODE_MODES,
-            icon="mdi:timer-outline",
         ),
         TeranexSelect(
             client,
             entry.entry_id,
             key="timecode_start_source",
-            name="Timecode start source",
             block=BLOCK_ANCILLARY,
             field="Timecode start source",
             options=TIMECODE_START_SOURCES,
-            icon="mdi:timer-cog-outline",
             category=EntityCategory.CONFIG,
         ),
         TeranexSelect(
             client,
             entry.entry_id,
             key="timecode_drop_frame",
-            name="Timecode drop frame",
             block=BLOCK_ANCILLARY,
             field="Timecode drop frame mode",
             options=TIMECODE_DROP_FRAME,
-            icon="mdi:timer-sand",
             enabled_default=False,
             category=EntityCategory.CONFIG,
         ),
@@ -164,11 +148,9 @@ async def async_setup_entry(
             client,
             entry.entry_id,
             key="afd_insert_type",
-            name="AFD insert",
             block=BLOCK_ANCILLARY,
             field="AFD insert type",
             options=AFD_INSERT_TYPES,
-            icon="mdi:crop",
             enabled_default=False,
             category=EntityCategory.CONFIG,
         ),
@@ -181,11 +163,11 @@ async def async_setup_entry(
             client,
             entry.entry_id,
             key=f"audio_out_{channel}",
-            name=f"Audio output {channel + 1}",
+            translation_key="audio_output",
+            placeholders={"channel": str(channel + 1)},
             block=BLOCK_AUDIO,
             field=f"AudioOut{channel}",
             options=AUDIO_ROUTING_SOURCES,
-            icon="mdi:call-split",
             enabled_default=channel < 2,
         )
         for channel in range(AUDIO_CHANNELS)
@@ -207,21 +189,26 @@ class TeranexSelect(TeranexEntity, SelectEntity):
         entry_id: str,
         *,
         key: str,
-        name: str,
         block: str,
         field: str,
         options: tuple[str, ...],
-        icon: str | None = None,
+        translation_key: str | None = None,
+        placeholders: dict[str, str] | None = None,
         enabled_default: bool = True,
         category: EntityCategory | None = None,
     ) -> None:
-        """Initialise the select."""
+        """Initialise the select.
+
+        The name and icon come from strings.json and icons.json, under the
+        translation key (the entity key unless one is given).
+        """
         super().__init__(client, entry_id, key)
         self._block = block
         self._field = field
         self._base_options = options
-        self._attr_name = name
-        self._attr_icon = icon
+        self._attr_translation_key = translation_key or key
+        if placeholders:
+            self._attr_translation_placeholders = placeholders
         self._attr_entity_registry_enabled_default = enabled_default
         self._attr_entity_category = category
 
@@ -260,8 +247,7 @@ class TeranexPresetSelect(TeranexEntity, SelectEntity):
     protocol simply does not say.
     """
 
-    _attr_name = "Preset"
-    _attr_icon = "mdi:playlist-play"
+    _attr_translation_key = "preset"
 
     def __init__(self, client: TeranexClient, entry_id: str) -> None:
         """Initialise the preset select."""
@@ -292,7 +278,11 @@ class TeranexPresetSelect(TeranexEntity, SelectEntity):
         """Recall the chosen preset."""
         names = self._preset_names()
         if option not in names:
-            raise HomeAssistantError(f"Unknown preset: {option}")
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="unknown_preset",
+                translation_placeholders={"preset": option},
+            )
         number = names.index(option) + 1
         await self.async_send(BLOCK_PRESET, {"Recall": str(number)})
         self._last_recalled = option

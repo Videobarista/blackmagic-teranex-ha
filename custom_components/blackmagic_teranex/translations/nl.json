@@ -246,6 +246,61 @@
       "timecode_jam_sync_value": {
         "name": "Timecode jam sync-waarde"
       }
+    },
+    "select": {
+      "video_source": {
+        "name": "Video-ingang"
+      },
+      "audio_source": {
+        "name": "Audiobron"
+      },
+      "video_mode": {
+        "name": "Uitvoerformaat"
+      },
+      "aspect_ratio": {
+        "name": "Beeldverhouding uitgang"
+      },
+      "analog_output": {
+        "name": "Analoge uitgang"
+      },
+      "test_pattern": {
+        "name": "Testbeeld"
+      },
+      "no_signal_output": {
+        "name": "Testbeeld bij signaalverlies"
+      },
+      "timecode_mode": {
+        "name": "Timecode-modus"
+      },
+      "timecode_start_source": {
+        "name": "Timecode-startbron"
+      },
+      "timecode_drop_frame": {
+        "name": "Timecode drop frame"
+      },
+      "afd_insert_type": {
+        "name": "AFD invoegen"
+      },
+      "preset": {
+        "name": "Preset"
+      },
+      "audio_output": {
+        "name": "Audio-uitgang {channel}"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_value": {
+      "message": "Deze waarde kan niet naar de Teranex worden gestuurd: er staat een regeleinde of dubbele punt in, of hij is langer dan het protocol toestaat."
+    },
+    "command_rejected": {
+      "message": "De Teranex weigerde {setting}. Je model of firmware gebruikt misschien een andere naam voor deze waarde."
+    },
+    "not_responding": {
+      "message": "De Teranex op {host} reageerde niet. Controleer of hij aanstaat en verbonden is."
+    },
+    "unknown_preset": {
+      "message": "Onbekende preset: {preset}."
     }
   }
 }

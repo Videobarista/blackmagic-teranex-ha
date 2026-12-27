@@ -246,6 +246,61 @@
       "timecode_jam_sync_value": {
         "name": "Timecode jam sync value"
       }
+    },
+    "select": {
+      "video_source": {
+        "name": "Video input"
+      },
+      "audio_source": {
+        "name": "Audio source"
+      },
+      "video_mode": {
+        "name": "Output format"
+      },
+      "aspect_ratio": {
+        "name": "Output aspect ratio"
+      },
+      "analog_output": {
+        "name": "Output analogue"
+      },
+      "test_pattern": {
+        "name": "Test pattern"
+      },
+      "no_signal_output": {
+        "name": "Test pattern on signal loss"
+      },
+      "timecode_mode": {
+        "name": "Timecode mode"
+      },
+      "timecode_start_source": {
+        "name": "Timecode start source"
+      },
+      "timecode_drop_frame": {
+        "name": "Timecode drop frame"
+      },
+      "afd_insert_type": {
+        "name": "AFD insert"
+      },
+      "preset": {
+        "name": "Preset"
+      },
+      "audio_output": {
+        "name": "Audio output {channel}"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_value": {
+      "message": "This value cannot be sent to the Teranex: it contains a line break or colon, or is longer than the protocol allows."
+    },
+    "command_rejected": {
+      "message": "The Teranex rejected {setting}. Your model or firmware may use a different value name."
+    },
+    "not_responding": {
+      "message": "The Teranex at {host} did not respond. Check that it is switched on and connected."
+    },
+    "unknown_preset": {
+      "message": "Unknown preset: {preset}."
     }
   }
 }

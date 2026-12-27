@@ -23,6 +23,9 @@ from .protocol import (
     TeranexClient,
 )
 
+# Entities only show what the unit pushes; nothing is polled.
+PARALLEL_UPDATES = 0
+
 
 def _is_true(value: str) -> bool:
     """Interpret the device's boolean spelling."""

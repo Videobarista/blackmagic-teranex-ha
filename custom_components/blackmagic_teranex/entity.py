@@ -83,15 +83,20 @@ class TeranexEntity(Entity):
             await self._client.async_send(block, fields)
         except TeranexInvalidValueError as err:
             raise ServiceValidationError(
-                f"This value cannot be sent to the Teranex: {err}"
+                translation_domain=DOMAIN, translation_key="invalid_value"
             ) from err
         except TeranexCommandError as err:
             _LOGGER.debug("Teranex rejected %s %s: %s", block, fields, err)
             raise HomeAssistantError(
-                f"The Teranex rejected this setting: {fields}. "
-                "Your model or firmware may use a different value name."
+                translation_domain=DOMAIN,
+                translation_key="command_rejected",
+                translation_placeholders={
+                    "setting": ", ".join(f"{key}: {value}" for key, value in fields.items())
+                },
             ) from err
         except TeranexConnectionError as err:
             raise HomeAssistantError(
-                f"The Teranex at {self._client.host} did not respond."
+                translation_domain=DOMAIN,
+                translation_key="not_responding",
+                translation_placeholders={"host": self._client.host},
             ) from err

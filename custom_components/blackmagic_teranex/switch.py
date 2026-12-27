@@ -19,6 +19,9 @@ from .protocol import (
     TeranexClient,
 )
 
+# No limit: the client sends one command at a time itself.
+PARALLEL_UPDATES = 0
+
 
 @dataclass(frozen=True, kw_only=True)
 class TeranexSwitchDescription(SwitchEntityDescription):
