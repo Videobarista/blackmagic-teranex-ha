@@ -60,10 +60,47 @@ def _shape(node: Any) -> Any:
 # ---------------------------------------------------------------------------
 
 
+_REFERENCE = re.compile(r"\[%key:component::" + DOMAIN + r"::(.+)%\]")
+
+
+def _resolve(node: Any) -> Any:
+    """Return strings.json with its references to its own texts filled in.
+
+    Home Assistant only resolves references when it builds core, so a custom
+    integration ships translations/en.json with the texts written out.
+    """
+    if isinstance(node, dict):
+        return {key: _resolve(value) for key, value in node.items()}
+    if match := _REFERENCE.fullmatch(node):
+        target: Any = STRINGS
+        for part in match.group(1).split("::"):
+            target = target[part]
+        return _resolve(target)
+    return node
+
+
 def test_english_translation_matches_strings() -> None:
-    """translations/en.json is the same as strings.json."""
+    """translations/en.json is strings.json with its references written out."""
     english = json.loads((INTEGRATION / "translations" / "en.json").read_text(encoding="utf-8"))
-    assert english == STRINGS
+    assert english == _resolve(STRINGS)
+    assert not _REFERENCE.search(json.dumps(english))
+
+
+def test_flow_texts_are_not_copied() -> None:
+    """A flow text used twice is a reference, as hassfest asks."""
+    seen: dict[tuple[str, str], str] = {}
+    for flow in ("config", "options"):
+        for step_id, step in STRINGS.get(flow, {}).get("step", {}).items():
+            texts = {"description": step.get("description")}
+            for kind in ("data", "data_description"):
+                texts |= {f"{kind}.{key}": text for key, text in step.get(kind, {}).items()}
+            for name, text in texts.items():
+                if not text or _REFERENCE.fullmatch(text):
+                    continue
+                kind = name.split(".")[0]
+                where = f"{flow}.{step_id}.{name}"
+                assert (kind, text) not in seen, f"{where} copies {seen[(kind, text)]}"
+                seen[(kind, text)] = where
 
 
 def test_dutch_translation_is_complete() -> None:
