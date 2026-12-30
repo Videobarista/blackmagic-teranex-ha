@@ -281,6 +281,7 @@ def test_static_check_catches_leaks(tmp_path: Path) -> None:
     manifest = json.loads((leaky / "manifest.json").read_text())
     manifest.update(
         iot_class="cloud_polling",
+        connectivity=["cloud"],
         requirements=["phonehome==1.0"],
         dependencies=["cloud"],
         # A looser matcher than the allowed one: any Blackmagic device.
@@ -320,6 +321,7 @@ def test_static_check_catches_leaks(tmp_path: Path) -> None:
     text = "\n".join(problems)
     for expected in (
         "iot_class",
+        "connectivity is ['cloud']",
         "phonehome",
         "depends on 'cloud'",
         "'zeroconf' discovery that is not allowed",

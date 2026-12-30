@@ -4,9 +4,9 @@ Runs with the Python standard library only (no installs), on Python 3.10+.
 It reads the integration's manifest and source code and fails when it finds
 anything that could send data elsewhere:
 
-1. Manifest: exactly the expected local IoT class, no dependencies, no
-   discovery other than the exact matcher allowed below, and no Python
-   requirements other than the ones allowed below.
+1. Manifest: exactly the expected local IoT class and connectivity, no
+   dependencies, no discovery other than the exact matcher allowed below,
+   and no Python requirements other than the ones allowed below.
 2. Files: only Python, JSON, YAML and the brand images, so no code in a
    form this check cannot read.
 3. No listeners: nothing opens a server, webhook, HTTP view or UDP socket.
@@ -77,8 +77,12 @@ ALLOWED_ADDRESSES: set[str] = set()
 # source files, are skipped.
 ALLOWED_SUFFIXES = {".json", ".png", ".py", ".yaml"}
 # Single files of another type that are allowed, by path inside the
-# integration folder: the note that explains the brand icons (text only).
-ALLOWED_FILES = {"brand/README.md"}
+# integration folder (none: the brand folder holds only the icons, and the
+# note that explains them lives in Brand/ at the repository root).
+ALLOWED_FILES: set[str] = set()
+# How the manifest says the integration connects, which users filter on in
+# the Marketplace: only over the local network, never "cloud" or anything else.
+EXPECTED_CONNECTIVITY = ["network"]
 # Modules this integration has no reason to use at all: it speaks a plain
 # TCP text protocol, never makes an HTTP request and never builds a URL.
 EXTRA_FORBIDDEN_MODULES = {
@@ -199,6 +203,11 @@ def check_manifest(integration: Path) -> list[str]:
     iot_class = str(manifest.get("iot_class", ""))
     if iot_class != EXPECTED_IOT_CLASS:
         problems.append(f"manifest.json: iot_class is {iot_class!r}, not {EXPECTED_IOT_CLASS!r}")
+    connectivity = manifest.get("connectivity")
+    if connectivity != EXPECTED_CONNECTIVITY:
+        problems.append(
+            f"manifest.json: connectivity is {connectivity!r}, not {EXPECTED_CONNECTIVITY!r}"
+        )
     dependencies = set(manifest.get("dependencies", [])) | set(
         manifest.get("after_dependencies", [])
     )
@@ -328,7 +337,10 @@ def main(argv: list[str]) -> int:
         for problem in problems:
             print(f"  FAIL {problem}")
         return 1
-    print(f"  OK   manifest: {EXPECTED_IOT_CLASS}, no dependencies or requirements")
+    print(
+        f"  OK   manifest: {EXPECTED_IOT_CLASS}, connectivity {EXPECTED_CONNECTIVITY[0]},"
+        " no dependencies or requirements"
+    )
     print(f"  OK   discovery: only {', '.join(sorted(ALLOWED_DISCOVERY))} for the Teranex itself")
     print("  OK   only Python, JSON, YAML and brand images in the integration folder")
     print("  OK   no listeners, webhooks, HTTP views or UDP sockets")

@@ -50,9 +50,9 @@ class TeranexNumberDescription(NumberEntityDescription):
     scale: int = 1
     # Some ranges depend on the current output format. When set, the range
     # is plus and minus this share of the output width or height, which the
-    # unit reports in the same block. The fallback covers an HD output.
+    # unit reports in the same block. There is no fallback: until the unit
+    # reports the output size, the control stays unavailable.
     span_field: str | None = None
-    span_fallback: int = 0
     span_share: float = 1.0
 
 
@@ -325,7 +325,6 @@ NUMBERS: tuple[TeranexNumberDescription, ...] = (
         field="Variable Aspect Ratio size X left",
         mode=NumberMode.BOX,
         span_field="Variable Aspect Ratio last output width",
-        span_fallback=1920,
     ),
     TeranexNumberDescription(
         key="aspect_size_y",
@@ -334,7 +333,6 @@ NUMBERS: tuple[TeranexNumberDescription, ...] = (
         field="Variable Aspect Ratio size Y left",
         mode=NumberMode.BOX,
         span_field="Variable Aspect Ratio last output height",
-        span_fallback=1080,
     ),
     TeranexNumberDescription(
         key="aspect_position_x",
@@ -343,7 +341,6 @@ NUMBERS: tuple[TeranexNumberDescription, ...] = (
         field="Variable Aspect Ratio pos X left",
         mode=NumberMode.BOX,
         span_field="Variable Aspect Ratio last output width",
-        span_fallback=1920,
     ),
     TeranexNumberDescription(
         key="aspect_position_y",
@@ -352,7 +349,6 @@ NUMBERS: tuple[TeranexNumberDescription, ...] = (
         field="Variable Aspect Ratio pos Y left",
         mode=NumberMode.BOX,
         span_field="Variable Aspect Ratio last output height",
-        span_fallback=1080,
     ),
     TeranexNumberDescription(
         key="aspect_trim_x",
@@ -361,7 +357,6 @@ NUMBERS: tuple[TeranexNumberDescription, ...] = (
         field="Variable Aspect Ratio trim X left",
         mode=NumberMode.BOX,
         span_field="Variable Aspect Ratio last output width",
-        span_fallback=1920,
         span_share=0.5,
     ),
     TeranexNumberDescription(
@@ -371,7 +366,6 @@ NUMBERS: tuple[TeranexNumberDescription, ...] = (
         field="Variable Aspect Ratio trim Y left",
         mode=NumberMode.BOX,
         span_field="Variable Aspect Ratio last output height",
-        span_fallback=1080,
         span_share=0.5,
     ),
 )
@@ -419,21 +413,36 @@ class TeranexNumber(TeranexEntity, NumberEntity):
             return super().native_max_value
         return self._span()
 
+    def _reported_size(self, field: str) -> float | None:
+        """Return the output width or height the unit reports, if usable."""
+        raw = self._client.get(self.entity_description.block, field)
+        if raw is None:
+            return None
+        try:
+            size = float(raw)
+        except ValueError:
+            _LOGGER.debug("Teranex reported a non-numeric %s: %r", field, raw)
+            return None
+        # Ignore nonsense such as inf, nan or an impossible frame size.
+        if not (math.isfinite(size) and 0 < size <= MAX_OUTPUT_DIMENSION):
+            return None
+        return size
+
     def _span(self) -> float:
-        """Return the allowed distance from zero for an output-format range."""
-        description = self.entity_description
-        size = float(description.span_fallback)
-        if description.span_field is not None:
-            raw = self._client.get(description.block, description.span_field)
-            try:
-                reported = float(raw) if raw is not None else 0.0
-            except ValueError:
-                _LOGGER.debug("Teranex reported a non-numeric %s: %r", description.span_field, raw)
-                reported = 0.0
-            # Ignore nonsense such as inf, nan or an impossible frame size.
-            if math.isfinite(reported) and 0 < reported <= MAX_OUTPUT_DIMENSION:
-                size = reported
-        return round(size * description.span_share)
+        """Return the allowed distance from zero for an output-format range.
+
+        Zero while the output size is unknown; the control is unavailable then.
+        """
+        field = self.entity_description.span_field
+        size = self._reported_size(field) if field is not None else None
+        return round((size or 0.0) * self.entity_description.span_share)
+
+    def _value_known(self) -> bool:
+        """Only offer the control once its value, and any range, are reported."""
+        if self.native_value is None:
+            return False
+        field = self.entity_description.span_field
+        return field is None or self._reported_size(field) is not None
 
     @property
     def native_value(self) -> float | None:

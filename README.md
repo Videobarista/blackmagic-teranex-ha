@@ -1,5 +1,6 @@
 # Blackmagic Teranex for Home Assistant
 
+<!-- ha-marketplace:exclude-start -->
 [![Ruff](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/ruff.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/ruff.yml)
 [![Hassfest](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/hassfest.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/hassfest.yml)
 [![HACS](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/hacs.yml/badge.svg?branch=main)](https://github.com/Videobarista/blackmagic-teranex-ha/actions/workflows/hacs.yml)
@@ -12,6 +13,7 @@
 [![Latest release](https://img.shields.io/github/v/release/Videobarista/blackmagic-teranex-ha)](https://github.com/Videobarista/blackmagic-teranex-ha/releases)
 
 [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Videobarista&repository=blackmagic-teranex-ha&category=integration)
+<!-- ha-marketplace:exclude-end -->
 
 Home Assistant custom integration for Blackmagic Design Teranex video
 processors, using the Teranex Ethernet Protocol on TCP port 9800. Switch
@@ -24,20 +26,25 @@ all from Home Assistant, next to whatever else already controls the unit.
 | Model | Status |
 | --- | --- |
 | Teranex 2D | Developed and tested against a 2D on firmware 5.0, protocol version 1.13. |
-| Teranex AV and Teranex 3D | Should work: the Teranex Ethernet Protocol is shared, and settings a model does not have simply stay unknown. Not tested. |
+| Teranex AV and Teranex 3D | Should work: the Teranex Ethernet Protocol is shared, and settings a model does not have are shown as unknown or unavailable. Not tested. |
 
 Field names are read exactly as the unit reports them, which is not always
 what the manual documents. On the tested unit the key is `Output sdi mode`
 (lower case) and the SDI input reports as `SDI1`. Keys a model does not
-support are absent, and the integration treats absent as unknown rather than
-failing.
+support are absent. The integration never fails on that: a sensor shows such a
+value as unknown, and a control stays unavailable (greyed out), so it can never
+be set from a guessed starting point.
 
 ## Installation
 
-HACS → Custom repositories → add this repository URL → category
-**Integration** → install → restart Home Assistant.
+Requires Home Assistant 2026.9 or later.
 
-Then either accept the Teranex under Settings → Devices & services →
+<!-- ha-marketplace:exclude-start -->
+Install with HACS: HACS → Custom repositories → add this repository URL →
+category **Integration** → install → restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
+
+Once installed, either accept the Teranex under Settings → Devices & services →
 **Discovered** (see [Discovery](#discovery)), or add it by hand: Settings →
 Devices & services → Add integration → *Blackmagic Teranex*.
 
@@ -125,9 +132,9 @@ front panel: fine-tuning on top of the chosen aspect ratio. Horizontal values
 are in pixels and vertical values in lines of the current output format, so
 their range follows the output: about ±1920 on an HD output and ±3840 on UHD.
 Trim is limited to half the picture. Until the unit has reported its output
-size, the ranges assume HD. The protocol has separate left and right fields
-for 3D on the Teranex 3D; only the left fields do anything on a 2D, so those
-are the ones exposed.
+size, these controls stay unavailable rather than guess a range. The protocol
+has separate left and right fields for 3D on the Teranex 3D; only the left
+fields do anything on a 2D, so those are the ones exposed.
 
 ### Noise reduction
 
@@ -195,6 +202,10 @@ data:
 
 Targeting the whole device also works; only the Preset entity acts on it.
 
+Only Home Assistant administrators can run `save_preset`; for any other user
+it is refused (see [Security](#security)). Automations can always use it,
+because they do not run as a signed-in user.
+
 ## How data is updated
 
 The Teranex sends a full state dump on connect and then pushes every change,
@@ -209,6 +220,10 @@ notices a connection that died silently.
   value.
 - Status updates carry only the fields that changed, so they are merged into
   the known state rather than replacing a whole block.
+- Every command is built only from the setting and the value you choose,
+  never from a default. A control stays unavailable until the unit has
+  reported its current value, so there is nothing to start from that the unit
+  did not say itself.
 
 ### When the unit is switched off
 
@@ -346,8 +361,10 @@ Home Assistant sees under Settings → System → Network → Zeroconf browser.
 the command with NACK. That usually means your model spells the value
 differently. Turn on debug logging (below) to see what the unit actually sends.
 
-**An entity stays unknown.** Your model does not report that setting. That is
-normal for settings other models have and yours does not.
+**An entity stays unknown, or a control stays unavailable while the unit is
+on.** Your model does not report that setting. That is normal for settings
+other models have and yours does not. Controls only become available once the
+unit has reported their value.
 
 **See the protocol traffic.** Add this to `configuration.yaml`:
 
@@ -370,8 +387,10 @@ that only Home Assistant and your own control software can reach.
 
 The integration adds its own safeguards: every value is checked before it is
 sent, everything the unit sends is length- and count-limited, and malformed
-replies lead to a clean reconnect. Details and a recommended firewall setup
-are in [SECURITY.md](SECURITY.md).
+replies lead to a clean reconnect. The `save_preset` action, which overwrites
+a preset slot on the unit, can only be run by Home Assistant administrators;
+other users get an "unauthorized" error. Automations can still use it.
+Details and a recommended firewall setup are in [SECURITY.md](SECURITY.md).
 
 ## Local only
 
@@ -437,8 +456,10 @@ Rules that do not apply are marked exempt there, each with the reason:
 
 The Tests workflow fails below 95 % line coverage. The suite covers the config
 flow, discovery, reconfigure, the options flow, setup with the unit on and off,
-every platform, the save_preset action, translated errors, diagnostics, the
-protocol client and that all traffic stays on the configured unit.
+every platform, the save_preset action and that only administrators can run
+it, controls staying unavailable until the unit reports them, translated
+errors, diagnostics, the protocol client and that all traffic stays on the
+configured unit.
 
 ## License
 

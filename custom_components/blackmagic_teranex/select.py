@@ -226,6 +226,10 @@ class TeranexSelect(TeranexEntity, SelectEntity):
         """Return the value the device last reported."""
         return self._client.get(self._block, self._field)
 
+    def _value_known(self) -> bool:
+        """Only offer the setting once the unit has reported its value."""
+        return self.current_option is not None
+
     async def async_select_option(self, option: str) -> None:
         """Send the new value; the device reports the result itself."""
         await self.async_send(self._block, {self._field: option})
@@ -255,12 +259,23 @@ class TeranexPresetSelect(TeranexEntity, SelectEntity):
         self._last_recalled: str | None = None
 
     def _preset_names(self) -> list[str]:
-        """Return the six preset names as the device stores them."""
+        """Return the six preset names as the device stores them.
+
+        A slot the unit reports without a name is shown by its number.
+        """
         block = self._client.block(BLOCK_PRESET)
         return [
             block.get(f"PresetName{index}") or f"Preset {index + 1}"
             for index in range(PRESET_COUNT)
         ]
+
+    def _value_known(self) -> bool:
+        """Only offer the presets once the unit has reported them.
+
+        Which preset is active is never reported, so that cannot be the test;
+        the preset block itself is.
+        """
+        return bool(self._client.block(BLOCK_PRESET))
 
     @property
     def options(self) -> list[str]:

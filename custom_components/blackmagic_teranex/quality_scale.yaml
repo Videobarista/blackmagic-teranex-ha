@@ -8,7 +8,9 @@ rules:
   # Bronze
   action-setup:
     status: done
-    comment: save_preset is registered in async_setup as a platform entity service.
+    comment: >-
+      save_preset is registered in async_setup as a platform entity service,
+      admin only, because it overwrites a preset slot on the unit.
   appropriate-polling:
     status: exempt
     comment: Local push. The unit sends every change itself; nothing is polled.
@@ -65,6 +67,8 @@ rules:
     comment: >-
       Every entity is unavailable while the connection is down, except the
       Connection sensor, which stays available to report exactly that.
+      Controls are also unavailable while the unit has not reported their
+      current value, so nothing is set from a guessed starting point.
   integration-owner: done
   log-when-unavailable:
     status: done

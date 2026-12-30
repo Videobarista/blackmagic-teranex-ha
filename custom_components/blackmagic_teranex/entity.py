@@ -66,8 +66,18 @@ class TeranexEntity(Entity):
 
     @property
     def available(self) -> bool:
-        """Return whether the connection is up."""
-        return self._client.connected
+        """Return whether the connection is up and the value is known."""
+        return self._client.connected and self._value_known()
+
+    def _value_known(self) -> bool:
+        """Return whether the unit has reported what this entity needs.
+
+        Sensors show a value the unit never reported as unknown, so they keep
+        the default. Controls override this: they stay greyed out until the
+        unit reports their current value, so nothing is ever set from a
+        guessed or default starting point.
+        """
+        return True
 
     async def async_added_to_hass(self) -> None:
         """Subscribe to push updates."""

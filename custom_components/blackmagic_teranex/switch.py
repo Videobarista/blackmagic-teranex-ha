@@ -117,6 +117,10 @@ class TeranexSwitch(TeranexEntity, SwitchEntity):
             return None
         return raw.strip().lower() == "true"
 
+    def _value_known(self) -> bool:
+        """Only offer the switch once the unit has reported its state."""
+        return self.is_on is not None
+
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Enable the setting."""
         await self._async_set("true")

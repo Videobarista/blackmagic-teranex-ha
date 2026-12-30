@@ -20,7 +20,9 @@ from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 HOST = "192.0.2.10"
 PORT = 9800
 
-# A trimmed copy of a real Teranex 2D state dump.
+# A trimmed copy of a real Teranex 2D state dump. Controls only become
+# available once the unit has reported their value, so every setting a test
+# changes is in here.
 DEVICE_STATE: dict[str, dict[str, str]] = {
     "PROTOCOL PREAMBLE": {"Version": "1.13"},
     "TERANEX DEVICE": {
@@ -32,6 +34,9 @@ DEVICE_STATE: dict[str, dict[str, str]] = {
     "VIDEO INPUT": {"Video source": "SDI1", "Signal present": "true"},
     "VIDEO OUTPUT": {"Video mode": "1080p25", "Aspect ratio": "Anamorphic"},
     "VIDEO PROC AMP": {"Gain": "0"},
+    "NOISE REDUCTION": {"Enabled": "false"},
+    "AUDIO": {"AudioInLevel0": "0"},
+    "ANCILLARY DATA": {"Timecode generate value": "00:00:00:00"},
     # A UHD output, so the aspect ranges differ from the HD fallback.
     "VARIABLE ASPECT RATIO": {
         "Variable Aspect Ratio size X left": "0.000000",

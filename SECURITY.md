@@ -43,6 +43,12 @@ network has to provide that protection.
   reconnect rather than a crash or growing memory use.
 - The host, port and output format names are validated in the config and
   options flows.
+- The `save_preset` action overwrites a preset slot and cannot be undone, so
+  Home Assistant only lets administrators run it. Automations, which do not
+  run as a signed-in user, can still use it.
+- Commands are built only from the chosen setting and value, never from a
+  default, and a control stays unavailable until the unit has reported its
+  current value.
 - One persistent connection, commands one at a time with a wait for each
   reply, reconnects backing off from 5 seconds to once a minute, and a
   keepalive every 30 seconds. The unit is never flooded.

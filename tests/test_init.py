@@ -19,6 +19,7 @@ from custom_components.blackmagic_teranex.protocol import (
     TeranexConnectionError,
     TeranexInvalidValueError,
 )
+from homeassistant.auth.models import User
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     CONF_HOST,
@@ -26,12 +27,17 @@ from homeassistant.const import (
     STATE_OFF,
     STATE_ON,
     STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
 )
-from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceValidationError,
+    Unauthorized,
+)
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-from .conftest import HOST, PORT, FakeClient
+from .conftest import DEVICE_STATE, HOST, PORT, FakeClient
 
 
 def _entity_id(hass: HomeAssistant, domain: str, entry: MockConfigEntry, key: str) -> str:
@@ -216,6 +222,101 @@ async def test_save_preset_on_other_select_does_nothing(
     assert fake_client.instances[0].sent == []
 
 
+async def test_save_preset_is_admin_only(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    fake_client: type[FakeClient],
+    hass_admin_user: User,
+) -> None:
+    """Only an administrator may overwrite a preset; other users never reach the unit.
+
+    The refused user is an ordinary one who may control every entity, so the
+    refusal comes from save_preset being admin only, not from missing rights.
+    """
+    await _setup(hass, config_entry)
+    preset = _entity_id(hass, "select", config_entry, "preset")
+    client = fake_client.instances[0]
+    operator = await hass.auth.async_create_user("Operator", group_ids=["system-users"])
+    assert not operator.is_admin
+
+    # The same user may recall a preset: entity control is allowed.
+    await hass.services.async_call(
+        "select",
+        "select_option",
+        {"entity_id": preset, "option": "Preset 2"},
+        blocking=True,
+        context=Context(user_id=operator.id),
+    )
+    assert client.sent == [("PRESET", {"Recall": "2"})]
+    client.sent.clear()
+
+    with pytest.raises(Unauthorized):
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_SAVE_PRESET,
+            {"entity_id": preset, "preset": 2},
+            blocking=True,
+            context=Context(user_id=operator.id),
+        )
+    assert client.sent == []
+
+    await hass.services.async_call(
+        DOMAIN,
+        SERVICE_SAVE_PRESET,
+        {"entity_id": preset, "preset": 2},
+        blocking=True,
+        context=Context(user_id=hass_admin_user.id),
+    )
+    assert client.sent == [("PRESET", {"Save": "2"})]
+
+
+async def test_controls_wait_for_reported_values(
+    hass: HomeAssistant, config_entry: MockConfigEntry, fake_client: type[FakeClient]
+) -> None:
+    """Controls stay unavailable until the unit reports their value; sensors say unknown."""
+    fake_client.online = False
+    await _setup(hass, config_entry)
+    client = fake_client.instances[0]
+    client.connected = True
+    client.notify()
+    await hass.async_block_till_done()
+
+    controls = [
+        ("select", "video_source"),
+        ("select", "preset"),
+        ("number", "proc_amp_gain"),
+        ("switch", "noise_reduction"),
+        ("text", "timecode_generate_value"),
+    ]
+    for platform, key in controls:
+        state = hass.states.get(_entity_id(hass, platform, config_entry, key))
+        assert state is not None and state.state == STATE_UNAVAILABLE, key
+    sensor = hass.states.get(_entity_id(hass, "sensor", config_entry, "input_video_mode"))
+    assert sensor is not None and sensor.state == STATE_UNKNOWN
+    connection = hass.states.get(_entity_id(hass, "binary_sensor", config_entry, "connection"))
+    assert connection is not None and connection.state == STATE_ON
+
+    client.state = {block: dict(fields) for block, fields in DEVICE_STATE.items()}
+    client.notify()
+    await hass.async_block_till_done()
+
+    for platform, key in controls:
+        state = hass.states.get(_entity_id(hass, platform, config_entry, key))
+        assert state is not None and state.state != STATE_UNAVAILABLE, key
+    # The active preset is never reported, so the select is available but unknown.
+    preset = hass.states.get(_entity_id(hass, "select", config_entry, "preset"))
+    assert preset is not None and preset.state == STATE_UNKNOWN
+
+    # A command only ever carries the value that was chosen.
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": _entity_id(hass, "number", config_entry, "proc_amp_gain"), "value": 5},
+        blocking=True,
+    )
+    assert client.sent == [("VIDEO PROC AMP", {"Gain": "5"})]
+
+
 @pytest.mark.parametrize(
     "error",
     [
@@ -277,19 +378,32 @@ async def test_aspect_ranges_follow_output_format(
     assert float(pos_y.state) == -12
 
 
-async def test_aspect_ranges_fall_back_to_hd(
+async def test_aspect_controls_wait_for_output_size(
     hass: HomeAssistant, config_entry: MockConfigEntry, fake_client: type[FakeClient]
 ) -> None:
-    """Without a reported output size the ranges assume an HD output."""
+    """Without a reported output size there is no range to offer, so no guess."""
     fake_client.online = False
     await _setup(hass, config_entry)
     client = fake_client.instances[0]
     client.connected = True
+    client.state = {
+        "VARIABLE ASPECT RATIO": {"Variable Aspect Ratio size Y left": "0"},
+    }
     client.notify()
     await hass.async_block_till_done()
 
-    size_y = hass.states.get(_entity_id(hass, "number", config_entry, "aspect_size_y"))
+    entity_id = _entity_id(hass, "number", config_entry, "aspect_size_y")
+    size_y = hass.states.get(entity_id)
     assert size_y is not None
+    assert size_y.state == STATE_UNAVAILABLE
+
+    client.state["VARIABLE ASPECT RATIO"]["Variable Aspect Ratio last output height"] = "1080"
+    client.notify()
+    await hass.async_block_till_done()
+
+    size_y = hass.states.get(entity_id)
+    assert size_y is not None
+    assert float(size_y.state) == 0
     assert size_y.attributes["min"] == -1080
     assert size_y.attributes["max"] == 1080
 
@@ -347,25 +461,28 @@ async def test_number_modes(
 async def test_non_finite_reports_are_ignored(
     hass: HomeAssistant, config_entry: MockConfigEntry, fake_client: type[FakeClient]
 ) -> None:
-    """inf and nan from the unit fall back safely instead of breaking entities."""
+    """inf and nan from the unit make a control unavailable instead of breaking it."""
     fake_client.online = False
     await _setup(hass, config_entry)
     client = fake_client.instances[0]
     client.connected = True
     client.state = {
         "VIDEO PROC AMP": {"Gain": "nan"},
-        "VARIABLE ASPECT RATIO": {"Variable Aspect Ratio last output height": "inf"},
+        "VARIABLE ASPECT RATIO": {
+            "Variable Aspect Ratio size Y left": "0",
+            "Variable Aspect Ratio last output height": "inf",
+        },
     }
     client.notify()
     await hass.async_block_till_done()
 
     gain = hass.states.get(_entity_id(hass, "number", config_entry, "proc_amp_gain"))
     assert gain is not None
-    assert gain.state == "unknown"
+    assert gain.state == STATE_UNAVAILABLE
 
     size_y = hass.states.get(_entity_id(hass, "number", config_entry, "aspect_size_y"))
     assert size_y is not None
-    assert size_y.attributes["max"] == 1080
+    assert size_y.state == STATE_UNAVAILABLE
 
 
 async def test_unsafe_value_is_a_validation_error(

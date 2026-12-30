@@ -97,6 +97,10 @@ class TeranexText(TeranexEntity, TextEntity):
             return None
         return value
 
+    def _value_known(self) -> bool:
+        """Only offer the field once the unit has reported a valid timecode."""
+        return self.native_value is not None
+
     async def async_set_value(self, value: str) -> None:
         """Send the new timecode."""
         await self.async_send(

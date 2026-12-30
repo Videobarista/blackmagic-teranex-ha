@@ -52,11 +52,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
     Actions are registered here rather than per config entry, so automations
     that use them still validate while a Teranex is not loaded.
+
+    save_preset overwrites a preset slot on the unit and cannot be undone, so
+    only administrators may run it. Automations still can, because they run
+    without a signed-in user.
     """
     service.async_register_platform_entity_service(
         hass,
         DOMAIN,
         SERVICE_SAVE_PRESET,
+        admin_only=True,
         entity_domain=SELECT_DOMAIN,
         schema={
             vol.Required(ATTR_PRESET): vol.All(

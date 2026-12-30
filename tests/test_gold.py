@@ -22,7 +22,7 @@ from custom_components.blackmagic_teranex.protocol import (
     TeranexConnectionError,
     TeranexInvalidValueError,
 )
-from homeassistant.const import STATE_OFF, STATE_UNKNOWN
+from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
@@ -78,6 +78,27 @@ def test_every_icon_belongs_to_a_translated_entity() -> None:
         for key in keys:
             assert key in STRINGS["entity"][platform], f"{platform}.{key}"
     assert set(ICONS["services"]) == set(STRINGS["services"])
+
+
+def test_brand_folder_holds_only_images() -> None:
+    """Home Assistant's checks accept nothing in brand/ but the images it uses."""
+    allowed = {
+        f"{prefix}{kind}{size}.png"
+        for prefix in ("", "dark_")
+        for kind in ("icon", "logo")
+        for size in ("", "@2x")
+    }
+    brand = INTEGRATION / "brand"
+    present = {path.name for path in brand.iterdir()}
+    assert present <= allowed, present - allowed
+    assert {"icon.png", "icon@2x.png"} <= present
+
+
+def test_manifest_declares_category_and_connectivity() -> None:
+    """The Marketplace files the integration under media, reached over the network."""
+    manifest = json.loads((INTEGRATION / "manifest.json").read_text())
+    assert manifest["categories"] == ["media_entertainment"]
+    assert manifest["connectivity"] == ["network"]
 
 
 def test_every_platform_limits_parallel_updates() -> None:
@@ -186,7 +207,11 @@ async def test_unknown_preset_is_a_translated_validation_error(
 async def test_odd_values_show_as_unknown(
     hass: HomeAssistant, config_entry: MockConfigEntry, fake_client: type[FakeClient]
 ) -> None:
-    """Values the unit cannot mean are shown as unknown, never as a wrong number."""
+    """Values the unit cannot mean never show as a wrong number.
+
+    A control goes unavailable, so nobody adjusts it from a made-up starting
+    point; a sensor shows unknown.
+    """
     await _setup(hass, config_entry)
     client = fake_client.instances[0]
     client.state["VIDEO PROC AMP"]["Gain"] = "loud"
@@ -200,10 +225,10 @@ async def test_odd_values_show_as_unknown(
     gain = hass.states.get(_entity_id(hass, "number", config_entry, "proc_amp_gain"))
     size_x = hass.states.get(_entity_id(hass, "number", config_entry, "aspect_size_x"))
     size_y = hass.states.get(_entity_id(hass, "number", config_entry, "aspect_size_y"))
-    assert gain is not None and gain.state == STATE_UNKNOWN
-    assert size_x is not None and size_x.state == STATE_UNKNOWN
-    # An unusable output height falls back to the HD range.
-    assert size_y is not None and size_y.attributes["max"] == 1080
+    assert gain is not None and gain.state == STATE_UNAVAILABLE
+    assert size_x is not None and size_x.state == STATE_UNAVAILABLE
+    # An unusable output height gives no range, so no guessed one either.
+    assert size_y is not None and size_y.state == STATE_UNAVAILABLE
 
     registry = er.async_get(hass)
     ip_entity = _entity_id(hass, "sensor", config_entry, "ip_address")
